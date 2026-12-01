@@ -14,7 +14,8 @@
 | Portfolio implementation (первый feature-коммит) | **`5f5d8ed`** — `feat: public portfolio edition` |
 | Previous remote `main` | `8f4bd4d0e372a8d417bd4efe23d7cace9f1442dd` (replaced via `--force-with-lease`) |
 | Remote branches | **Only `main`** (11 stale branches deleted) |
-| Remote tags | **None** (404 — no tags namespace) |
+| Remote tags | **`v1.0.0`** (annotated) → `8f6cbb44ef2b6865c461ebe3c6078900ab848efc` |
+| GitHub Release | https://github.com/judogaaa/JUDRIVE/releases/tag/v1.0.0 |
 
 ### Цепочка коммитов Portfolio Edition (актуальная `main`)
 
