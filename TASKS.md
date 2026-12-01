@@ -8,10 +8,10 @@
 - [x] `compose.portfolio.yaml`, portfolio Dockerfile/nginx, `.env.portfolio.example`.
 - [x] CI portfolio-ci + gitleaks; `docs/PORTFOLIO.md`, scrub-инструкция.
 - [x] Pytest portfolio/demo + conftest (отключение demo fallback для Groq-моков); 67 passed `-m "not integration"`.
-- [ ] **Unarchive** `judogaaa/JUDRIVE` на GitHub и push ветки `portfolio-edition`.
-- [ ] **История Git:** `git-filter-repo` / gitleaks по `scripts/portfolio_scrub_history.md` (force-push всех веток).
-- [ ] E2E: `docker compose -f compose.portfolio.yaml up --build` (UI :8080, сценарии диагностика/чат/заявка).
-- [ ] Security scan чистый на remote после scrub; ротация секретов с бывшего VPS.
+- [ ] **Unarchive** `judogaaa/JUDRIVE` на GitHub (UI Settings) и `git push --force-with-lease origin main` (`5b32d65`).
+- [x] **История Git:** `git-filter-repo` (скрипт VPS удалён, judoga/IP заменены); gitleaks 78 commits — чисто.
+- [ ] E2E: `docker compose -f compose.portfolio.yaml up --build` (Docker Desktop должен быть запущен).
+- [x] Security scan (gitleaks, локальная история). Remote после push; ротация старых ключей — владельцу.
 
 - [x] Выбрать задачу, название и актуальный объём, изучить материалы, согласовать концепцию.
 - [x] Создать публичный репозиторий и сохранить спецификацию/контекст.
