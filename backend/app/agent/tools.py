@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.agent.evidence import references_allowed_for_engine, resolve_evidence_ids, to_ticket_references, unsupported_claims
-from app.agent.guardrails import can_create_ticket, diagnosis_hash, ml_facts_for_agent, urgency_allowed
+from app.agent.evidence import has_node_procedure, references_allowed_for_engine, resolve_evidence_ids, to_ticket_references, unsupported_claims
+from app.agent.guardrails import apply_engine_context, can_create_ticket, diagnosis_hash, ml_facts_for_agent, urgency_allowed
+from app.rag.conflicts import inspection_only
 from app.rag.service import AGENT_SEARCH_LIMIT, ManualRagService
 from app.services.analytics import diagnosis_review_priority
 from app.services.fleet import FleetService
@@ -52,10 +54,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "conclusion": {"type": "string"},
-                    "urgency": {"type": "string", "enum": ["low", "medium", "high"]},
-                    "operations": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-                    "spare_parts": {"type": "array", "items": {"type": "string"}},
+                    "conclusion": {"type": "string", "description": "Краткое заключение по подтвержденным фактам диагностики."},
+                    "urgency": {"type": "string", "enum": ["low", "medium", "high"], "description": "Обоснованная срочность заявки: low, medium или high."},
+                    "operations": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "Непустой список работ, подтвержденных применимыми источниками."},
+                    "spare_parts": {"type": "array", "items": {"type": "string"}, "description": "Подтвержденные запчасти или пустой список."},
                     "evidence_ids": {
                         "type": "array",
                         "items": {"type": "string"},
@@ -85,6 +87,7 @@ class ToolRuntime:
     diagnosis: Any | None = None
     sources: list[dict] = field(default_factory=list)
     draft: dict | None = None
+    conflict: dict | None = None
 
     async def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name == "get_diagnosis":
@@ -92,7 +95,7 @@ class ToolRuntime:
         if name == "get_vehicle_history":
             return self._get_vehicle_history()
         if name == "search_manuals":
-            return self._search_manuals(arguments.get("query", ""))
+            return await asyncio.to_thread(self._search_manuals, arguments.get("query", ""))
         if name == "prepare_defect_ticket":
             return await self._prepare_ticket(arguments)
         return {"error": f"Неизвестный инструмент: {name}"}
@@ -100,6 +103,7 @@ class ToolRuntime:
     async def _get_diagnosis(self) -> dict[str, Any]:
         if self.diagnosis is None:
             self.diagnosis = await self.mock_ml.diagnose(self.vehicle_id, self.session_id)
+            apply_engine_context(self.diagnosis, self.engine_model)
             self.diagnosis.review_priority = diagnosis_review_priority(self.fleet, self.diagnosis)
         return ml_facts_for_agent(self.diagnosis, self.engine_model)
 
@@ -126,10 +130,50 @@ class ToolRuntime:
         if not isinstance(query, str) or not query.strip() or len(query) > 500:
             return {"status": "invalid_query", "message": "Пустой запрос"}
         result = self.rag.search(self.engine_model, query.strip(), limit=AGENT_SEARCH_LIMIT)
+        if result["status"] in {"conflict", "potential_conflict"}:
+            self.conflict = result
         if result.get("results"):
             for hit in result["results"]:
                 self.sources.append(hit)
+        if self.conflict:
+            return {**result, "ticket_policy": self._inspection_guidance()}
         return result
+
+    def _inspection_guidance(self) -> dict[str, Any]:
+        """Offer only a server-verified inspection alternative to disputed work."""
+        policy: dict[str, Any] = {
+            "mode": "inspection_only",
+            "rule": (
+                "При расхождении источников нельзя предлагать регулировку, ремонт, запчасти, "
+                "числовые нормативы или условия ожидания. Для черновика используй проверенный "
+                "candidate, если он есть; иначе найди применимый источник или откажись."
+            ),
+        }
+        if (not self.conflict or self.analysis_only or self.diagnosis is None
+                or self.diagnosis.anomaly_type != "F01" or not can_create_ticket(self.diagnosis)[0]):
+            return policy
+
+        disputed = {hit.get("evidence_id") for hit in self.conflict["conflicting_sources"]}
+        operation = "Проверить тепловые зазоры клапанного механизма"
+        for hit in self.sources:
+            eid = hit.get("evidence_id")
+            if not isinstance(eid, str) or eid in disputed or hit.get("applicability"):
+                continue
+            resolved, errors = resolve_evidence_ids(self.rag, [eid])
+            if (errors or not references_allowed_for_engine(resolved, self.engine_model)
+                    or not has_node_procedure(self.rag, resolved, self.diagnosis.anomaly_type)
+                    or not inspection_only([operation], [])
+                    or unsupported_claims(self.rag, resolved, [operation])):
+                continue
+            policy["candidate"] = {
+                "conclusion": "Требуется проверка клапанного механизма.",
+                "urgency": diagnosis_review_priority(self.fleet, self.diagnosis) or "medium",
+                "operations": [operation],
+                "spare_parts": [],
+                "evidence_ids": [eid],
+            }
+            break
+        return policy
 
     async def _prepare_ticket(self, args: dict[str, Any]) -> dict[str, Any]:
         if self.analysis_only:
@@ -168,7 +212,18 @@ class ToolRuntime:
         if not references_allowed_for_engine(resolved, self.engine_model):
             return {"status": "refused", "message": "Источник не относится к двигателю машины"}
 
+        if not has_node_procedure(self.rag, resolved, self.diagnosis.anomaly_type):
+            return {"status": "refused", "message": "В источниках нет процедуры для этого узла. Нужна дефектовка."}
+
         spare_parts = [str(x).strip() for x in args.get("spare_parts", []) if str(x).strip()]
+        if self.diagnosis.anomaly_type == "F01" and not self.conflict:
+            await self.execute("search_manuals", {"query": "тепловые зазоры клапанов"})
+        if self.conflict and not inspection_only(operations, spare_parts):
+            return {
+                "status": "refused",
+                "message": "Источники расходятся. Допустим только осмотр без спорных нормативов.",
+                "ticket_policy": self._inspection_guidance(),
+            }
         missing = unsupported_claims(self.rag, resolved, operations + spare_parts)
         if missing:
             return {"status": "refused", "message": "Работы или запчасти не подтверждены указанными страницами. Уточните формулировку по тексту источника.", "unsupported": missing}
@@ -178,7 +233,7 @@ class ToolRuntime:
             "session_id": self.session_id,
             "anomaly_type": self.diagnosis.anomaly_type,
             "conclusion": f"Возможное отклонение {self.diagnosis.anomaly_type}: {self.diagnosis.anomaly_title or 'требуется проверка'}. Требуется подтверждение специалистом.",
-            "urgency": args["urgency"],
+            "urgency": diagnosis_review_priority(self.fleet, self.diagnosis) or "medium",
             "operations": operations,
             "spare_parts": spare_parts,
             "references": references,
@@ -192,6 +247,7 @@ class ToolRuntime:
             payload,
         )
         draft["resolved_evidence"] = resolved
+        draft["signal_quality"] = self.diagnosis.signal_quality
         self.draft = draft
         return {
             "status": "draft_ready",

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from app.rag.conflicts import valve_temperature_review
 from app.rag.catalog import SPECS_BY_ID, allowed_doc_ids, known_engine_models
 from app.rag.indexer import ManualIndexer
 from app.rag.search import ManualSearch
@@ -84,7 +85,8 @@ class ManualRagService:
         with self._connection() as conn:
             hits = ManualSearch(conn).search(engine_model, query, limit=limit)
 
-        if not hits:
+        review = valve_temperature_review(engine_model, query, self.get_evidence)
+        if review["status"] == "none" and not hits:
             manuals = [SPECS_BY_ID[d].manual_title for d in allowed_doc_ids(engine_model)]
             return {
                 "status": "not_found",
@@ -99,8 +101,19 @@ class ManualRagService:
                 "results": [],
             }
 
+        if review["status"] != "none":
+            status = review["status"]
+            message = review["message"]
+            conflict = review["sources"]
+        else:
+            status = "ok"
+            message = None
+            conflict = []
+
         return {
-            "status": "ok",
+            "status": status,
+            "message": message,
+            "conflicting_sources": conflict,
             "engine_model": engine_model,
             "query": query,
             "results": [
@@ -118,9 +131,13 @@ class ManualRagService:
         }
 
     def get_evidence(self, page_id: str, *, full_text: bool = False) -> dict | None:
+        if not self._indexer._db_path.is_file():
+            return None
         with self._connection() as conn:
+            if not self._indexer.has_index(conn):
+                return None
             row = ManualSearch(conn).get_page(page_id)
-        if not row:
+        if not row or not self._indexer.document_matches_index(row["doc_id"], row["file_sha256"]):
             return None
         return {
             "evidence_id": row["page_id"],

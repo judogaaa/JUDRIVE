@@ -10,7 +10,7 @@ python scripts/generate_portfolio_manuals.py
 docker compose -f compose.portfolio.yaml up --build
 ```
 
-Откройте http://localhost:8080. API: http://localhost:8090/api/health — `groq_agent: "demo"`.
+Откройте http://localhost:8080. API: http://localhost:8090/api/health — `gigachat_agent: "demo"`.
 
 ### Демо-кабинет главного механика
 
@@ -23,8 +23,8 @@ docker compose -f compose.portfolio.yaml up --build
 
 | Режим | Переменные | Назначение |
 |-------|------------|------------|
-| Portfolio demo | `DEMO_MODE=true`, без `GROQ_API_KEY` | Детерминированный агент, полный UI+RAG+заявки |
-| Live AI | `GROQ_API_KEY`, `DEMO_MODE=false` | Groq-агент и Whisper STT |
+| Portfolio demo | `DEMO_MODE=true`, без `GIGACHAT_CREDENTIALS` | Детерминированный агент, полный UI+RAG+заявки |
+| Live AI | `GIGACHAT_CREDENTIALS`, `DEMO_MODE=false` | GigaChat-агент и STT |
 
 ## Данные
 

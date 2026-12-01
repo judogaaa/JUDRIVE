@@ -13,6 +13,7 @@ interface ManualSearchPanelProps {
   engineModel: string | null
   isVisible?: boolean
   chatTargetLabel?: string
+  vehicleContext?: { vehicleId: string; sessionId: string; engineModel: string }
   searchIntent?: ManualSearchIntent | null
   onSearchIntentConsumed?: () => void
   onAskInChat?: (text: string, engine: string, evidenceId: string, evidenceLabel: string) => void
@@ -27,7 +28,8 @@ const QUICK_QUERIES = [
 
 const GENERAL_INSPECTION_QUERY = 'осмотр двигателя техническое обслуживание'
 
-export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLabel, searchIntent, onSearchIntentConsumed, onAskInChat, onRecentChange }: ManualSearchPanelProps) {
+export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLabel, vehicleContext, searchIntent, onSearchIntentConsumed, onAskInChat, onRecentChange }: ManualSearchPanelProps) {
+  const context = vehicleContext?.engineModel === engineModel ? vehicleContext : undefined
   const { locale, t } = useI18n()
   const [query, setQuery] = useState(searchIntent?.query ?? '')
   const [loading, setLoading] = useState(false)
@@ -38,7 +40,8 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
   const requestRef = useRef<AbortController | null>(null)
   const mountedRef = useRef(true)
   const visibleRef = useRef(isVisible)
-  visibleRef.current = isVisible
+  useEffect(() => { visibleRef.current = isVisible }, [isVisible])
+  // oxlint-disable-next-line react/set-state-in-effect -- Close the external PDF dialog when navigation hides this view.
   useEffect(() => { if (!isVisible) setActive(null) }, [isVisible])
   const lastEngineRef = useRef(engineModel)
 
@@ -80,7 +83,7 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
       setPayload(null)
       setActive(null)
       try {
-        const result = await searchManuals(engineModel, q.trim(), 6, request.signal)
+        const result = await searchManuals(engineModel, q.trim(), 6, request.signal, context)
         if (!mountedRef.current || request.signal.aborted) return
         setPayload(result)
         if (visibleRef.current && autoOpenSingle && result.status === 'ok' && result.results.length === 1) {
@@ -93,7 +96,7 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
         if (mountedRef.current && !request.signal.aborted) setLoading(false)
       }
     },
-    [engineModel, t],
+    [engineModel, t, context],
   )
 
   useEffect(() => {
@@ -104,7 +107,7 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
     onSearchIntentConsumed?.()
   }, [onSearchIntentConsumed, runSearch, searchIntent])
 
-  const refusal = payload && payload.status !== 'ok'
+  const refusal = payload && !['ok', 'conflict', 'potential_conflict'].includes(payload.status)
   const canOfferGeneral = refusal && payload?.status === 'not_found' && query.trim() !== GENERAL_INSPECTION_QUERY
 
   return (
@@ -191,15 +194,23 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
         </div>
       ) : null}
 
-      {payload?.results?.length ? (
+      {payload?.status === 'conflict' || payload?.status === 'potential_conflict' ? (
+        <p className={payload.status === 'potential_conflict' ? 'manual-refusal manual-refusal--potential' : 'manual-refusal'} role="status">
+          {payload.message}
+        </p>
+      ) : null}
+      {payload && (payload.results.length || payload.conflicting_sources?.length) ? (
         <ul className="manual-results">
-          {payload.results.map((hit) => (
+          {[...new Map([...(payload.conflicting_sources ?? []), ...payload.results]
+            .reverse().map((hit) => [hit.evidence_id, hit])).values()].reverse().map((hit) => (
             <li key={hit.evidence_id} className="manual-result">
               <div className="manual-result__head">
                 <span className="manual-result__doc">{hit.manual_title}</span>
                 <span className="manual-result__page">PDF {hit.pdf_page}</span>
               </div>
               <blockquote className="manual-result__quote">{hit.quote}</blockquote>
+              {hit.condition ? <p className="manual-result__condition">{hit.condition}</p> : null}
+              {hit.applicability ? <p className="manual-result__note">{hit.applicability}</p> : null}
               <div className="message-actions">
                 <button type="button" className="ghost-button" onClick={() => setActive(hit)}>
                   {t('manual.openSource')}
@@ -227,7 +238,7 @@ export function ManualSearchPanel({ engineModel, isVisible = true, chatTargetLab
         </ul>
       ) : null}
 
-      <SourceDrawer hit={isVisible ? active : null} onClose={() => setActive(null)} onRecentChange={onRecentChange} />
+      <SourceDrawer scope={{ engineModel: engineModel ?? '', vehicleId: context?.vehicleId, sessionId: context?.sessionId }} hit={isVisible ? active : null} onClose={() => setActive(null)} onRecentChange={onRecentChange} />
     </section>
   )
 }

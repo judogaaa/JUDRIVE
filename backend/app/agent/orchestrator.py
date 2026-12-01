@@ -1,18 +1,23 @@
 from __future__ import annotations
 
 import hashlib
+import asyncio
 import json
 import logging
+import re
 
 from fastapi import HTTPException
 import httpx
 
 from app.agent.demo_agent import run_demo_agent
-from app.agent.groq_client import GroqClient, GroqRateLimitError
+from app.services.usage_budget import BudgetExceeded
+
+from app.agent.gigachat_client import GigaChatAgentClient
+from app.services.gigachat import GigaChatAPI, GigaChatAPIError, GigaChatRateLimitError
 from app.agent.presentation import format_answer
 from app.agent.locale import agent_language_instruction, normalize_locale, failed_recording_reply, insufficient_evidence_reply
-from app.agent.evidence import quantities_supported
-from app.agent.guardrails import sanitize_user_message, ml_facts_for_agent
+from app.agent.evidence import operating_prohibition, quantities_supported
+from app.agent.guardrails import apply_engine_context, sanitize_user_message, ml_facts_for_agent
 from app.agent.tools import TOOL_DEFINITIONS, ToolRuntime
 from app.config import Settings
 from app.rag.catalog import allowed_doc_ids
@@ -25,6 +30,13 @@ from app.storage.repository import AppRepository
 
 
 logger = logging.getLogger(__name__)
+
+_UNVERIFIED_CLEARANCE = re.compile(
+    r"можно (?:ехать|ездить|перегнать|эксплуатировать)|"
+    r"допускается (?:эксплуатация|перегон)|(?:эксплуатация|перегон) (?:разрешен|запрещен)|"
+    r"safe to drive|can be driven|can drive|do not drive|must not drive",
+    re.IGNORECASE,
+)
 
 _ACTION_INSTRUCTIONS: dict[DiagnosisAction, str] = {
     "explain": "Кратко объясни результат текущей проверки по структурированным данным.",
@@ -41,29 +53,31 @@ class AgentOrchestrator:
         mock_ml: MockMlClient,
         rag: ManualRagService,
         repo: AppRepository,
+        gigachat_api: GigaChatAPI,
     ) -> None:
         self._settings = settings
         self._fleet = fleet
         self._mock_ml = mock_ml
         self._rag = rag
         self._repo = repo
+        self._gigachat_api = gigachat_api
 
     def _demo_active(self) -> bool:
         if self._settings.demo_mode:
             return True
-        return self._settings.demo_without_groq and not self._settings.groq_api_key
+        configured = bool((self._settings.gigachat_credentials or "").strip())
+        return self._settings.demo_without_groq and not configured
 
-    def _groq(self) -> GroqClient:
+    def _gigachat(self) -> GigaChatAgentClient:
         if self._demo_active():
-            raise HTTPException(status_code=503, detail="Demo mode: Groq отключён")
-        if not self._settings.groq_api_key:
-            raise HTTPException(status_code=503, detail="GROQ_API_KEY не настроен")
-        return GroqClient(
-            self._settings.groq_api_key,
-            self._settings.groq_model,
-            base_url=self._settings.groq_base_url,
-            max_tokens=self._settings.groq_max_tokens,
-            timeout_s=self._settings.groq_timeout_s,
+            raise HTTPException(status_code=503, detail="Demo mode: облачный LLM отключён")
+        if not (self._settings.gigachat_credentials or "").strip():
+            raise HTTPException(status_code=503, detail="GIGACHAT_CREDENTIALS не настроен")
+        return GigaChatAgentClient(
+            self._gigachat_api,
+            self._settings.gigachat_model,
+            max_tokens=self._settings.gigachat_max_tokens,
+            timeout_s=self._settings.gigachat_timeout_s,
         )
 
     def create_conversation(self, vehicle_id: str, session_id: str) -> dict:
@@ -98,7 +112,7 @@ class AgentOrchestrator:
         if not content:
             raise HTTPException(status_code=400, detail="Пустое сообщение")
 
-        attached = self._rag.get_evidence(evidence_id) if evidence_id else None
+        attached = await asyncio.to_thread(self._rag.get_evidence, evidence_id) if evidence_id else None
         if evidence_id and (not attached or attached["doc_id"] not in allowed_doc_ids(conv["engine_model"])):
             raise HTTPException(status_code=422, detail="Источник недоступен для выбранного двигателя")
 
@@ -108,19 +122,26 @@ class AgentOrchestrator:
         # A request for clearance receives a conservative refusal even in ticket-review mode.
         if _is_drive_permission_question(content):
             reply = insufficient_evidence_reply(loc)
-            self._repo.add_chat_turn(conversation_id, content, reply)
-            return {"reply": reply, "tool_trace": [], "sources": [], "draft": None, "usage": {}}
-        if not analysis_only:
+            sources = []
+            if attached and (prohibition := operating_prohibition(attached)):
+                sources = [attached]
+                reply = f'«{prohibition}» [{attached["evidence_id"]}]\n\n{reply}'
+            self._repo.add_chat_turn(conversation_id, content, reply, sources=sources)
+            return {"reply": reply, "tool_trace": [], "sources": sources, "draft": None, "usage": {}}
+        if not analysis_only and (action is not None or (not attached and not _is_manual_question(content))):
             try:
                 diag = await self._mock_ml.diagnose(conv["vehicle_id"], conv["session_id"])
             except httpx.TimeoutException as exc:
                 raise HTTPException(status_code=504, detail="Проверка не ответила вовремя.") from exc
             except (httpx.HTTPError, MockMlResponseError) as exc:
                 raise HTTPException(status_code=502, detail="Не удалось получить результат проверки.") from exc
+            apply_engine_context(diag, conv["engine_model"])
             diag.review_priority = diagnosis_review_priority(self._fleet, diag)
             failed = diag.status == "check_failed" or diag.signal_quality == "bad"
             if failed and (action is not None or (not attached and not _is_manual_question(content))):
                 reply = failed_recording_reply(loc)
+                if diag.diagnostic_issue == "engine_mismatch" and loc == "ru":
+                    reply = diag.description
                 self._repo.add_chat_turn(conversation_id, content, reply)
                 return {"reply": reply, "tool_trace": [], "sources": [], "draft": None, "usage": {}}
 
@@ -205,22 +226,34 @@ class AgentOrchestrator:
                 "usage": usage,
             }
 
-        groq = self._groq()
-        try:
-            reply, tool_trace, usage = await groq.run_with_tools(
-                llm_messages,
-                TOOL_DEFINITIONS,
-                runtime.execute,
-                max_steps=self._settings.agent_max_tool_steps,
+        gigachat = self._gigachat()
+        if isinstance(gigachat, GigaChatAgentClient):
+            gigachat.on_usage = lambda stage, usage: self._repo.log_usage_step(
+                conversation_id, stage, usage, provider="gigachat"
             )
-        except GroqRateLimitError as exc:
-            logger.warning("Groq rate limit: %s", exc)
-            raise HTTPException(status_code=429, detail="Лимит запросов Groq. Повторите позже.") from exc
+        try:
+            with self._gigachat_api.budget_scope():
+                reply, tool_trace, usage = await gigachat.run_with_tools(
+                    llm_messages,
+                    TOOL_DEFINITIONS,
+                    runtime.execute,
+                    max_steps=self._settings.agent_max_tool_steps,
+                )
+        except BudgetExceeded as exc:
+            raise HTTPException(status_code=429, detail="Достигнут лимит расходов помощника.") from exc
+        except GigaChatRateLimitError as exc:
+            logger.warning("GigaChat rate limit")
+            raise HTTPException(status_code=429, detail="Лимит запросов GigaChat. Повторите позже.") from exc
+        except GigaChatAPIError as exc:
+            if exc.status_code in {401, 403}:
+                raise HTTPException(status_code=503, detail="GigaChat не принял ключ или scope API.") from exc
+            logger.warning("GigaChat API error (HTTP %s)", exc.status_code)
+            raise HTTPException(status_code=502, detail="Не удалось получить ответ от GigaChat.") from exc
         except httpx.TimeoutException as exc:
-            logger.warning("Agent timeout")
+            logger.warning("GigaChat timeout")
             raise HTTPException(status_code=504, detail="Не удалось дождаться ответа помощника. Повторите позже.") from exc
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Agent call failed (%s)", type(exc).__name__)
+            logger.warning("GigaChat call failed (%s)", type(exc).__name__)
             raise HTTPException(status_code=502, detail="Не удалось получить ответ агента. Повторите позже.") from exc
 
         self._repo.log_usage(
@@ -229,13 +262,20 @@ class AgentOrchestrator:
             usage.get("completion_tokens", 0),
             usage.get("total_tokens", 0),
             usage.get("latency_ms", 0),
+            provider="gigachat",
+            stage="agent_total",
         )
 
         reply, sources = format_answer(reply, runtime.sources)
         # A numerical technical claim without any supporting page is unsafe too.
-        if not reply or not quantities_supported(self._rag, sources, reply):
+        cited_sources = [source for source in sources if f'[{source["evidence_id"]}]' in reply]
+        if not reply or _UNVERIFIED_CLEARANCE.search(reply) or not quantities_supported(self._rag, cited_sources, reply):
             reply = insufficient_evidence_reply(loc)
-        if not analysis_only and (attached or action in {"next_checks", "prepare_ticket"} or _is_manual_question(content)):
+        if action == "prepare_ticket" and not attached and not analysis_only and not runtime.draft and loc == "ru":
+            reply = "Черновик недоступен без подтверждённой процедуры для этого узла. Передайте машину на дефектовку."
+            if diag and (diag.confidence is None or diag.confidence < 0.50):
+                reply = "Для заявки нужна уверенность от 0,50. Повторите запись."
+        if not analysis_only and (attached or action == "next_checks" or (action != "prepare_ticket" and _is_manual_question(content))):
             if not sources and not runtime.draft:
                 reply = insufficient_evidence_reply(loc)
             elif sources and not runtime.draft and not any(
@@ -243,6 +283,20 @@ class AgentOrchestrator:
             ):
                 # An unreferenced synthesis is not presented as a verified manual answer.
                 reply = insufficient_evidence_reply(loc)
+        if runtime.conflict:
+            sources = list(runtime.conflict["conflicting_sources"])
+            excerpts = [f'«{hit["quote"]}» [{hit["evidence_id"]}]' for hit in sources]
+            reply = "\n\n".join([runtime.conflict["message"], *excerpts])
+            if runtime.draft:
+                draft_ids = {ref["evidence_id"] for ref in runtime.draft["resolved_evidence"]}
+                seen = {hit["evidence_id"] for hit in sources}
+                for hit in runtime.sources:
+                    if hit["evidence_id"] in draft_ids and hit["evidence_id"] not in seen:
+                        sources.append(hit)
+                        seen.add(hit["evidence_id"])
+                if loc == "ru":
+                    citations = " ".join(f"[{eid}]" for eid in sorted(draft_ids))
+                    reply += "\n\nПодготовлен черновик только на проверку, без регулировки и спорных нормативов. " + citations
         draft_id = runtime.draft["draft_id"] if runtime.draft else None
         self._repo.add_chat_turn(
             conversation_id,

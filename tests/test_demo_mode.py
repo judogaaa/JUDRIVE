@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "true")
-    monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GIGACHAT_CREDENTIALS", "")
     monkeypatch.setenv("DEMO_WITHOUT_GROQ", "true")
     monkeypatch.setenv("FLEET_DATA_PATH", str(ROOT / "data" / "portfolio" / "vehicles.json"))
     monkeypatch.setenv("PDF_DIR", str(ROOT / "materials" / "portfolio_manuals"))
@@ -35,7 +35,7 @@ def test_health_reports_demo_agent(client):
     response = client.get("/api/health")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["groq_agent"] == "demo"
+    assert payload["gigachat_agent"] == "demo"
 
 
 @pytest.mark.integration

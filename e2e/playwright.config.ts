@@ -1,6 +1,8 @@
 import { join } from 'node:path'
-import { existsSync } from 'node:fs'
-import { pbkdf2Sync, randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto'
 import { defineConfig } from '@playwright/test'
 
 const root = join(__dirname, '..')
@@ -16,7 +18,7 @@ const state = (url: string) => ({ cookies: [], origins: [{ origin: new URL(url).
 }] }] })
 
 // Managed E2E always uses disposable services, including test-only chief credentials.
-// Never reuse a working backend, ticket database or real Groq key.
+// Never reuse a working backend, ticket database or real GigaChat key.
 if (!external && !process.env.JUDRIVE_E2E_MANAGED) {
   process.env.JUDRIVE_E2E_MANAGED = '1'
   const password = randomBytes(24).toString('hex')
@@ -27,7 +29,16 @@ if (!external && !process.env.JUDRIVE_E2E_MANAGED) {
   process.env.CHIEF_PASSWORD_HASH = `${salt}$${pbkdf2Sync(password, salt, 200000, 32, 'sha256').toString('hex')}`
   process.env.SESSION_SECRET = randomBytes(32).toString('hex')
   process.env.COOKIE_SECURE = 'false'
+  const directory = mkdtempSync(join(tmpdir(), 'judrive-playwright-'))
+  process.on('exit', () => rmSync(directory, { recursive: true, force: true }))
+  const dataset = join(directory, 'vehicles.json')
+  execFileSync(python, [join(root, 'e2e', 'fixtures', 'synthetic_fleet.py'), dataset])
+  process.env.MOCK_DATA_PATH = dataset
+  process.env.FLEET_DATA_PATH = dataset
+  process.env.DEMO_FLEET_SHA256 = createHash('sha256').update(readFileSync(dataset)).digest('hex')
+  process.env.E2E_AUTH_PATH = join(directory, 'auth.json')
 }
+const statePath = process.env.E2E_AUTH_PATH
 const localEnv = { ...process.env, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' }
 
 export default defineConfig({
@@ -41,12 +52,12 @@ export default defineConfig({
     baseURL: mainURL,
     trace: 'on-first-retry',
     viewport: { width: 1280, height: 720 },
-    storageState: state(mainURL),
+    storageState: external ? state(mainURL) : statePath,
     launchOptions: process.env.E2E_CHROMIUM_EXECUTABLE ? { executablePath: process.env.E2E_CHROMIUM_EXECUTABLE } : undefined,
   },
   projects: [
     { name: 'main', testIgnore: /ticket-journal\.spec\.ts/ },
-    { name: 'tickets', testMatch: /ticket-journal\.spec\.ts/, use: { baseURL: ticketURL, storageState: state(ticketURL) } },
+    { name: 'tickets', testMatch: /ticket-journal\.spec\.ts/, use: { baseURL: ticketURL, storageState: external ? state(ticketURL) : statePath } },
   ],
   webServer: external ? undefined : [
     {
@@ -60,14 +71,13 @@ export default defineConfig({
       url: 'http://127.0.0.1:8003/health', reuseExistingServer: false, timeout: 120_000,
     },
     {
-      command: `"${python}" e2e/fixtures/fake_groq.py`, cwd: root, env: localEnv,
+      command: `"${python}" e2e/fixtures/fake_gigachat.py`, cwd: root, env: localEnv,
       url: 'http://127.0.0.1:8004/health', reuseExistingServer: false, timeout: 120_000,
     },
     {
       command: `"${python}" e2e/fixtures/isolated_backend.py`, cwd: root,
-      env: { ...localEnv, PYTHONPATH: 'backend', DB_PATH: 'local-data/e2e/judrive-e2e.sqlite',
+      env: { ...localEnv, PYTHONPATH: 'backend',
         MOCK_ML_URL: 'http://127.0.0.1:8005', MOCK_TOIR_URL: 'http://127.0.0.1:8003',
-        GROQ_API_KEY: 'e2e-local-stub', GROQ_BASE_URL: 'http://127.0.0.1:8004/openai/v1',
       },
       url: `${isolatedBackend}/api/health`, reuseExistingServer: false, timeout: 300_000,
     },

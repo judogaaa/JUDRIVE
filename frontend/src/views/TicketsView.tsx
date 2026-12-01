@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Filter, X } from 'lucide-react'
 import { createConversation, sendChatMessage, type SourceHit } from '../api/chat'
 import { fetchEvidence, type ManualSearchHit } from '../api/manuals'
 import { fetchTickets, type TicketSubmission } from '../api/tickets'
-import { MessageText, readableAnswer } from '../components/MessageText'
+import { MessageText } from '../components/MessageText'
+import { readableAnswer } from '../lib/messageText'
 import { CopyButton } from '../components/CopyButton'
 import { SourceDrawer } from '../components/SourceDrawer'
 import { useI18n } from '../i18n/useI18n'
@@ -13,6 +14,7 @@ import { resolveErrorMessage } from '../lib/i18nError'
 import { docIdFromManualTitle } from '../lib/manuals'
 
 interface TicketsViewProps {
+  engineForVehicle: (id: string) => string
   isVisible: boolean
   linkedTicketId?: string
   onLinkedTicketConsumed?: () => void
@@ -41,7 +43,7 @@ function parsePayload(snapshot: string | null): TicketPayload | null {
   }
 }
 
-export function TicketsView({ isVisible, filterVehicleId, linkedTicketId, onLinkedTicketConsumed, onFilterConsumed, onOpenDiagnosis }: TicketsViewProps) {
+export function TicketsView({ engineForVehicle, isVisible, filterVehicleId, linkedTicketId, onLinkedTicketConsumed, onFilterConsumed, onOpenDiagnosis }: TicketsViewProps) {
   const { t, locale } = useI18n()
   const [tickets, setTickets] = useState<TicketSubmission[]>([])
   const [loading, setLoading] = useState(true)
@@ -84,17 +86,32 @@ export function TicketsView({ isVisible, filterVehicleId, linkedTicketId, onLink
     return urgency ?? '—'
   }
 
+  const selectTicket = useCallback((id: string | null) => {
+    reviewRequest.current?.abort()
+    reviewRequest.current = null
+    reviewGen.current += 1
+    sourceGen.current += 1
+    setReview(null)
+    setReviewSources([])
+    setReviewError(null)
+    setReviewing(false)
+    setSource(null)
+    setOpenId(id)
+  }, [])
+
   useEffect(() => {
     if (!filterVehicleId) return
+    // oxlint-disable-next-line react/set-state-in-effect -- Clear the old dialog before consuming an externally supplied filter.
     if (filterVehicleId !== vehicleFilter) selectTicket(null)
     setVehicleFilter(filterVehicleId)
     setQuery('')
     onFilterConsumed?.()
-  }, [filterVehicleId, onFilterConsumed])
+  }, [filterVehicleId, onFilterConsumed, selectTicket, vehicleFilter])
 
   useEffect(() => {
     if (!isVisible || filterVehicleId) return
     let cancelled = false
+    // oxlint-disable-next-line react/set-state-in-effect -- Synchronize UI status with the journal request.
     setLoading(true)
     setError(null)
     fetchTickets(vehicleFilter || undefined)
@@ -121,7 +138,7 @@ export function TicketsView({ isVisible, filterVehicleId, linkedTicketId, onLink
     return () => {
       cancelled = true
     }
-  }, [retry, t, vehicleFilter, isVisible, filterVehicleId])
+  }, [retry, t, vehicleFilter, isVisible, filterVehicleId, linkedTicketId, onLinkedTicketConsumed, selectTicket])
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -156,24 +173,13 @@ export function TicketsView({ isVisible, filterVehicleId, linkedTicketId, onLink
     ].join('\n')
   }
 
-  const selectTicket = (id: string | null) => {
-    reviewRequest.current?.abort()
-    reviewRequest.current = null
-    reviewGen.current += 1
-    sourceGen.current += 1
-    setReview(null)
-    setReviewSources([])
-    setReviewError(null)
-    setReviewing(false)
-    setSource(null)
-    setOpenId(id)
-  }
 
   const openReviewSource = async (hit: SourceHit) => {
+    if (!open) return
     const generation = ++sourceGen.current
     setReviewError(null)
     try {
-      const record = await fetchEvidence(hit.evidence_id)
+      const record = await fetchEvidence(hit.evidence_id, { engineModel: engineForVehicle(open.vehicle_id), vehicleId: open.vehicle_id, sessionId: open.session_id })
       if (generation === sourceGen.current) setSource(record)
     } catch {
       if (generation === sourceGen.current) setReviewError(t('error.source'))
@@ -442,7 +448,7 @@ export function TicketsView({ isVisible, filterVehicleId, linkedTicketId, onLink
           </aside>
         </div>
       ) : null}
-      <SourceDrawer hit={isVisible ? source : null} onClose={() => setSource(null)} />
+      <SourceDrawer scope={open ? { engineModel: engineForVehicle(open.vehicle_id), vehicleId: open.vehicle_id, sessionId: open.session_id } : { engineModel: '' }} hit={isVisible ? source : null} onClose={() => setSource(null)} />
     </>
   )
 }

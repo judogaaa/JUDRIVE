@@ -7,6 +7,7 @@ test.beforeAll(() => loadDotEnv())
 test.describe('Final UX audit — diagnosis workspace', () => {
   test('vehicle picker opens all 50 without a query, searches layouts and clears', async ({ page }) => {
     await page.goto('/')
+    await openNav(page, 'Диагностика')
     await expect(page.locator('.vehicle-picker__trigger')).toBeVisible()
 
     await page.locator('.vehicle-picker__trigger').click()
@@ -39,6 +40,7 @@ test.describe('Final UX audit — diagnosis workspace', () => {
 
   test('vehicle picker supports keyboard-only selection', async ({ page }) => {
     await page.goto('/')
+    await openNav(page, 'Диагностика')
     const trigger = page.locator('.vehicle-picker__trigger')
     await expect(trigger).toContainText('P456AT178')
     await trigger.focus()
@@ -135,13 +137,12 @@ test.describe('Final UX audit — diagnosis workspace', () => {
     await expect(card).toContainText('F12')
   })
 
-  test('chat keeps the typed text when Groq is unavailable and retries', async ({ page }) => {
+  test('chat keeps the typed text when GigaChat is unavailable and retries', async ({ page }) => {
     await page.goto('/')
     await selectVehicleSession(page, 'M333YK47', 'S-0006')
     const input = page.getByPlaceholder('Вопрос или команда механика…')
     await expect(input).toBeEnabled({ timeout: 30_000 })
 
-    await page.route('**/api/conversations/*/messages', (route) => route.abort('failed'))
     await input.fill('Проверь запись и источники')
     await page.getByRole('button', { name: 'Отправить' }).click()
 
@@ -149,45 +150,25 @@ test.describe('Final UX audit — diagnosis workspace', () => {
     await expect(input).toHaveValue('Проверь запись и источники')
     await expect(page.getByRole('button', { name: 'Повторить отправку' })).toBeVisible()
 
-    await page.unroute('**/api/conversations/*/messages')
-    await page.route('**/api/conversations/*/messages', (route) =>
-      route.fulfill({
-        json: {
-          reply: '**Вывод:**\n- проверить зазоры\n1. открыть руководство\n\nИсточник подтверждён.',
-          tool_trace: [],
-          sources: [],
-          draft: null,
-          usage: {},
-        },
-      }),
-    )
     await page.getByRole('button', { name: 'Повторить отправку' }).click()
     await expect(page.locator('.chat-bubble--user').filter({ hasText: 'Проверь запись и источники' })).toBeVisible()
     const answer = page.locator('.chat-bubble--assistant').last().locator('.chat-bubble__text')
     await expect(answer.locator('strong')).toHaveText('Вывод:')
-    await expect(answer.locator('ul li')).toHaveText('проверить зазоры')
-    await expect(answer.locator('ol li')).toHaveText('открыть руководство')
+    await expect(answer.locator('ul li')).toHaveText('повторить запись при помехах')
+    await expect(answer.locator('ol li')).toHaveText('сверить данные сессии')
     await expect(answer).not.toContainText('**')
   })
 
-  test('manual transition for P854BT78 stays inside its own engine and offers general inspection', async ({ page }) => {
+  test('P854BT78 rejects an incompatible F14 result without replacing its code', async ({ page }) => {
     await page.goto('/')
     await selectVehicleSession(page, 'P854BT78', 'S-0021')
     await runDiagnosis(page)
-    await expect(page.locator('.verdict-card--anomaly')).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('button', { name: 'Найти в руководстве' }).click()
-
-    const engineSelect = page.locator('.manual-toolbar select')
-    await expect(engineSelect).toHaveValue('ЯМЗ-236М2')
-    await expect(page.locator('.manual-query-field input')).toHaveValue(/цепь газораспределительного механизма/)
-    await expect(page.locator('.manual-refusal')).toBeVisible({ timeout: 20_000 })
-    await expect(page.locator('.manual-results li')).toHaveCount(0)
-
-    await page.getByRole('button', { name: 'Искать общий осмотр' }).click()
-    await expect(page.locator('.manual-results li').first()).toBeVisible({ timeout: 20_000 })
-    const docs = await page.locator('.manual-result__doc').allTextContents()
-    expect(docs.length).toBeGreaterThan(0)
-    expect(docs.every((title) => title.includes('236'))).toBeTruthy()
+    const verdict = page.locator('.verdict-card--check_failed')
+    await expect(verdict).toBeVisible({ timeout: 30_000 })
+    await expect(verdict).toContainText('F14')
+    await expect(verdict).toContainText('ЯМЗ-236М2')
+    await expect(verdict.getByRole('button', { name: 'Подготовить заявку' })).toHaveCount(0)
+    await expect(verdict.locator('.verdict-card__meta')).toHaveCount(0)
   })
 
   test('repeated diagnosis refreshes the same pair and blocks double submit', async ({ page }) => {
@@ -210,6 +191,7 @@ test.describe('Final UX audit — diagnosis workspace', () => {
     let fail = true
     await page.route('**/api/vehicles', (route) => (fail ? route.abort('failed') : route.continue()))
     await page.goto('/')
+    await openNav(page, 'Диагностика')
     const error = page.locator('.panel__error').first()
     await expect(error).toContainText('Нет связи с сервером')
     await expect(error).not.toContainText('@i18n')
@@ -263,6 +245,7 @@ test.describe('Final UX audit — diagnosis workspace', () => {
     ]) {
       await page.setViewportSize(viewport)
       await page.goto('/')
+      await openNav(page, 'Диагностика')
       await page.getByLabel('Проверка').waitFor()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, `overflow at ${viewport.width}px`).toBeLessThanOrEqual(1)
@@ -344,7 +327,7 @@ test.describe('Final UX audit — fleet, tickets and chief', () => {
     const secret = process.env.SESSION_SECRET
     test.skip(!secret, 'SESSION_SECRET is required for signed-session check')
     const exp = Math.floor(Date.now() / 1000) + 3600
-    const payload = `chief:${exp}`
+    const payload = `v2:chief:${exp}`
     const signature = createHmac('sha256', secret).update(payload).digest('hex')
     await context.addCookies([
       {

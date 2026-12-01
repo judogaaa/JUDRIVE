@@ -10,6 +10,7 @@ interface OnboardingProps {
   acknowledged: boolean
   onNext: () => void
   onBack: () => void
+  onSkip: () => void
   onAcknowledge: (value: boolean) => void
   onStart: () => void
 }
@@ -20,6 +21,7 @@ export function Onboarding({
   acknowledged,
   onNext,
   onBack,
+  onSkip,
   onAcknowledge,
   onStart,
 }: OnboardingProps) {
@@ -30,7 +32,7 @@ export function Onboarding({
   const last = step === ONBOARDING_STEPS.length - 1
   const canFinish = last && acknowledged
   const finishRef = useRef<(() => void) | null>(null)
-  finishRef.current = canFinish ? onStart : null
+  useEffect(() => { finishRef.current = canFinish ? onStart : null }, [canFinish, onStart])
 
   useEffect(() => {
     if (!open) return
@@ -129,6 +131,7 @@ export function Onboarding({
         ) : null}
 
         <footer className="onboarding__actions">
+          <button type="button" className="btn btn--secondary" onClick={onSkip}>{t('onboarding.skip')}</button>
           <div className="onboarding__nav">
             {step > 0 ? (
               <button type="button" className="btn btn--secondary" onClick={onBack}>

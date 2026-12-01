@@ -16,10 +16,12 @@ import { SourceDrawer } from './SourceDrawer'
 import { TicketDraftCard } from './TicketDraftCard'
 import { VoiceCapture } from './VoiceCapture'
 import { CopyButton } from './CopyButton'
-import { MessageText, readableAnswer } from './MessageText'
+import { MessageText } from './MessageText'
+import { readableAnswer } from '../lib/messageText'
 import { manualTopic, usableStatus, type DiagnosisAction, type ChatIntent } from '../lib/workflow'
 
 interface AgentChatProps {
+  engineModel: string
   vehicleId: string
   sessionId: string
   diagnoseResult?: DiagnoseResponse | null
@@ -46,6 +48,7 @@ function isDiagnoseVoiceCommand(text: string, localizedPhrase: string, localized
 }
 
 export function AgentChat({
+  engineModel,
   vehicleId,
   sessionId,
   diagnoseResult,
@@ -70,7 +73,7 @@ export function AgentChat({
   const chatIntentRef = useRef<number | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const tRef = useRef(t)
-  tRef.current = t
+  useEffect(() => { tRef.current = t }, [t])
 
   const [conversationRetry, setConversationRetry] = useState(0)
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -94,6 +97,7 @@ export function AgentChat({
       : null
 
   const status = activeResult ? usableStatus(activeResult) : null
+  const ticketEligible = status === 'anomaly' && (activeResult?.confidence ?? 0) >= 0.50
 
   const prefill = (text: string) => {
     setInput((prev) => (prev.includes(text) ? prev : prev.trim() ? `${prev}\n\n${text}` : text))
@@ -119,6 +123,7 @@ export function AgentChat({
     sendAbortRef.current?.abort()
     sendAbortRef.current = null
     sendingRef.current = false
+    // oxlint-disable-next-line react/set-state-in-effect -- Discard the prior conversation at an externally selected context change.
     setConversationId(null)
     setMessages([])
     setLoading(false)
@@ -215,6 +220,7 @@ export function AgentChat({
     if (chatIntent.autoSend) {
       pendingIntent.current = { text: chatIntent.message, action: chatIntent.action }
     } else {
+      // oxlint-disable-next-line react/set-state-in-effect -- Apply the source carried by an external navigation intent.
       setComposerEvidence(chatIntent.evidenceId ? { id: chatIntent.evidenceId, label: chatIntent.evidenceLabel ?? chatIntent.message } : null)
       prefill(chatIntent.message)
     }
@@ -228,6 +234,7 @@ export function AgentChat({
     void send(text, action)
   }, [chatIntent, conversationId, loading, send])
 
+  const documentScope = { engineModel, vehicleId, sessionId }
   const openEvidence = async (hit: SourceHit) => {
     const request = ++sourceRequest.current
     setSourceError(null)
@@ -246,7 +253,7 @@ export function AgentChat({
     }
     setSourceLoadingId(hit.evidence_id)
     try {
-      const row = await fetchEvidence(hit.evidence_id)
+      const row = await fetchEvidence(hit.evidence_id, documentScope)
       if (request !== sourceRequest.current) return
       setEvidenceHit({ ...row, score: 'score' in row ? Number(row.score) || 0 : 0 })
     } catch {
@@ -280,7 +287,7 @@ export function AgentChat({
       </div>
 
       <div className="chip-row chat-suggestions">
-        {SUGGESTIONS.filter(({ action }) => action !== 'prepare_ticket' || status === 'anomaly').map(({ label, action }) => (
+        {SUGGESTIONS.filter(({ action }) => action !== 'prepare_ticket' || ticketEligible).map(({ label, action }) => (
           <button
             key={action}
             type="button"
@@ -361,7 +368,7 @@ export function AgentChat({
                     {t('verdict.action.chooseOther')}
                   </button>
                 )}
-                {status === 'anomaly' && !draft && !ticketId && (
+                {ticketEligible && !draft && !ticketId && (
                   <button type="button" className="btn btn--secondary" disabled={loading || !conversationId}
                     onClick={() => void send(t('chat.suggest3'), 'prepare_ticket')}>
                     {t('chat.suggest3')}
@@ -381,8 +388,8 @@ export function AgentChat({
             ) : null}
           </article>
         ))}
-        <TicketDraftCard
-          onReplace={status === 'anomaly' && !loading && conversationId
+        <TicketDraftCard scope={documentScope}
+          onReplace={ticketEligible && !loading && conversationId
             ? () => void send(t('chat.suggest3'), 'prepare_ticket') : undefined}
           draft={status === 'check_failed' ? null : draft} onConfirmed={(id) => setTicketId(id)} />
         {ticketId ? (
@@ -482,7 +489,7 @@ export function AgentChat({
         </div>
       </form>
 
-      <SourceDrawer hit={evidenceHit} onClose={() => setEvidenceHit(null)} />
+      <SourceDrawer scope={documentScope} hit={evidenceHit} onClose={() => setEvidenceHit(null)} />
     </section>
   )
 }

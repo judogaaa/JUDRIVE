@@ -20,6 +20,7 @@ import {
 } from '../lib/workflow'
 
 interface DiagnosisViewProps {
+  documentsAuthorized: boolean
   vehicles: VehicleSummary[]
   fleetError: string | null
   onRetryFleet?: () => void
@@ -35,6 +36,7 @@ interface DiagnosisViewProps {
 }
 
 export function DiagnosisView({
+  documentsAuthorized,
   vehicles,
   fleetError,
   onRetryFleet,
@@ -63,7 +65,7 @@ export function DiagnosisView({
   const trendGen = useRef(0)
   const inFlightRef = useRef<AbortController | null>(null)
   const tRef = useRef(t)
-  tRef.current = t
+  useEffect(() => { tRef.current = t }, [t])
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.vehicle_id === vehicleId) ?? null,
@@ -88,12 +90,14 @@ export function DiagnosisView({
 
   // A different vehicle/session must never show the previous verdict, chart or error.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Cancel the previous request and reset the old verdict on external navigation.
     resetVerdict()
     setSessionChooserOpen(false)
   }, [contextKey, resetVerdict])
 
   useEffect(() => {
     const generation = ++trendGen.current
+    // oxlint-disable-next-line react/set-state-in-effect -- Clear the previous request state before fetching for another vehicle.
     setTrendError(null)
     // Hide the previous vehicle's chart immediately, even before the new request settles.
     setTrendData({ vehicleId: '', points: [] })
@@ -216,7 +220,7 @@ export function DiagnosisView({
     if (!activeResult) return null
     const effective = usableStatus(activeResult)
     return {
-      onExplain: () =>
+      onExplain: !documentsAuthorized ? undefined : () =>
         onChatIntent({
           id: Date.now(),
           vehicleId,
@@ -225,7 +229,7 @@ export function DiagnosisView({
           action: 'explain',
           autoSend: true,
         }),
-      onWhatToCheck: () =>
+      onWhatToCheck: !documentsAuthorized ? undefined : () =>
         onChatIntent({
           id: Date.now(),
           vehicleId,
@@ -235,7 +239,7 @@ export function DiagnosisView({
           autoSend: true,
         }),
       onSearchManual:
-        effective === 'check_failed'
+        !documentsAuthorized || effective === 'check_failed'
           ? undefined
           : () => {
               if (!engineModel) return
@@ -247,7 +251,7 @@ export function DiagnosisView({
               })
             },
       onPrepareTicket:
-        effective === 'anomaly'
+        documentsAuthorized && effective === 'anomaly' && (activeResult.confidence ?? 0) >= 0.50
           ? () =>
               onChatIntent({
                 id: Date.now(),
@@ -261,7 +265,7 @@ export function DiagnosisView({
       onCopyPlan: () => void copyVerdictPlan(),
       onOtherSession: sortedSessions.length > 1 ? () => setSessionChooserOpen(true) : undefined,
     }
-  }, [activeResult, copyVerdictPlan, engineModel, onChatIntent, onOpenManuals, sessionId, sortedSessions.length, t, vehicleId])
+  }, [activeResult, copyVerdictPlan, documentsAuthorized, engineModel, onChatIntent, onOpenManuals, sessionId, sortedSessions.length, t, vehicleId])
 
   return (
     <div className="diag-page">
@@ -334,8 +338,8 @@ export function DiagnosisView({
             ) : null}
           </section>
 
-          {activeResult && usableStatus(activeResult) === 'anomaly' && engineModel ? (
-            <RelatedManuals key={contextKey} engineModel={engineModel} query={manualQueryFromDiagnosis(activeResult)} />
+          {documentsAuthorized && activeResult && usableStatus(activeResult) === 'anomaly' && engineModel ? (
+            <RelatedManuals key={contextKey} vehicleId={vehicleId} sessionId={sessionId} engineModel={engineModel} query={manualQueryFromDiagnosis(activeResult)} />
           ) : null}
           <section className="diag-history" id="diagnosis-history" tabIndex={-1}>
             <VehicleHistoryPanel
@@ -349,8 +353,9 @@ export function DiagnosisView({
         </div>
 
         <section className="diag-chat" id="diagnosis-chat" tabIndex={-1}>
-          {activeSession ? (
+          {activeSession && documentsAuthorized ? (
             <AgentChat
+              engineModel={engineModel ?? ''}
               key={contextKey}
               vehicleId={vehicleId}
               sessionId={sessionId}

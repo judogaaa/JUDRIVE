@@ -42,6 +42,21 @@ class AppRepository:
     def _init_schema(self) -> None:
         with self._connection() as conn:
             conn.executescript(APP_SCHEMA_SQL)
+            # Preserve historical Groq measurements while moving new writes to
+            # provider-neutral tables. INSERT OR IGNORE makes this idempotent.
+            conn.execute("""
+                INSERT OR IGNORE INTO llm_usage_steps
+                (id, provider, conversation_id, stage, prompt_tokens, completion_tokens, total_tokens, created_at)
+                SELECT id, 'groq', conversation_id, stage, prompt_tokens, completion_tokens, total_tokens, created_at
+                FROM groq_usage_steps
+            """)
+            conn.execute("""
+                INSERT OR IGNORE INTO llm_usage
+                (id, provider, stage, conversation_id, prompt_tokens, completion_tokens, total_tokens, latency_ms, created_at)
+                SELECT id, 'groq', 'agent_total', conversation_id, prompt_tokens, completion_tokens,
+                       total_tokens, latency_ms, created_at
+                FROM groq_usage
+            """)
 
     def create_conversation(self, vehicle_id: str, session_id: str, engine_model: str, context_hash: str) -> str:
         conversation_id = str(uuid.uuid4())
@@ -184,11 +199,21 @@ class AppRepository:
         vehicle_id: str,
         session_id: str,
         payload_snapshot: dict,
+        *,
+        confirm_nonce: str | None = None,
     ) -> str | None:
         """Одна активная отправка на пару ТС/сессия до ответа ТОиР."""
         local_id = str(uuid.uuid4())
         try:
             with self._connection() as conn:
+                if confirm_nonce is not None:
+                    claimed = conn.execute(
+                        """UPDATE ticket_drafts SET status = 'sending', updated_at = ?
+                           WHERE draft_id = ? AND confirm_nonce = ? AND status = 'draft'""",
+                        (_now(), draft_id, confirm_nonce),
+                    )
+                    if claimed.rowcount != 1:
+                        return None
                 conn.execute(
                     """
                     INSERT INTO ticket_submissions
@@ -217,6 +242,7 @@ class AppRepository:
         submit_status: str,
         ticket_id: str | None = None,
         error_detail: str | None = None,
+        draft_status: str | None = None,
     ) -> None:
         with self._connection() as conn:
             conn.execute(
@@ -227,7 +253,12 @@ class AppRepository:
                 """,
                 (submit_status, ticket_id, error_detail, local_id),
             )
-            conn.commit()
+            if draft_status:
+                conn.execute(
+                    """UPDATE ticket_drafts SET status = ?, updated_at = ?
+                       WHERE draft_id = (SELECT draft_id FROM ticket_submissions WHERE local_id = ?)""",
+                    (draft_status, _now(), local_id),
+                )
 
     def has_blocking_submission(self, vehicle_id: str, session_id: str) -> sqlite3.Row | None:
         with self._connection() as conn:
@@ -291,6 +322,23 @@ class AppRepository:
             raise
         return local_id
 
+    def log_usage_step(
+        self,
+        conversation_id: str,
+        stage: str,
+        usage: dict,
+        *,
+        provider: str = "gigachat",
+    ) -> None:
+        with self._connection() as conn:
+            conn.execute(
+                """INSERT INTO llm_usage_steps
+                   (provider, conversation_id, stage, prompt_tokens, completion_tokens, total_tokens, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (provider, conversation_id, stage, usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0),
+                 usage.get("total_tokens", 0), _now()),
+            )
+
     def log_usage(
         self,
         conversation_id: str | None,
@@ -298,14 +346,18 @@ class AppRepository:
         completion_tokens: int,
         total_tokens: int,
         latency_ms: int,
+        *,
+        provider: str = "gigachat",
+        stage: str = "agent_total",
     ) -> None:
         with self._connection() as conn:
             conn.execute(
                 """
-                INSERT INTO groq_usage (conversation_id, prompt_tokens, completion_tokens, total_tokens, latency_ms, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO llm_usage
+                (provider, stage, conversation_id, prompt_tokens, completion_tokens, total_tokens, latency_ms, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (conversation_id, prompt_tokens, completion_tokens, total_tokens, latency_ms, _now()),
+                (provider, stage, conversation_id, prompt_tokens, completion_tokens, total_tokens, latency_ms, _now()),
             )
             conn.commit()
 
