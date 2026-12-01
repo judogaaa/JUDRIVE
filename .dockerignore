@@ -8,6 +8,8 @@
 test-results
 playwright-report
 materials
+!materials/portfolio_manuals
+!materials/portfolio_manuals/**
 local-data
 vendor/neurodvs_mock/data
 e2e/storage-state.json
@@ -20,6 +22,7 @@ output
 *.alto.xml
 **/data/index
 **/*.[Pp][Dd][Ff]
+!materials/portfolio_manuals/**
 *.zip
 **/*.key
 **/*.pem

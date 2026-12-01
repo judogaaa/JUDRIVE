@@ -10,7 +10,7 @@
 | GitHub unarchived | **Yes** (`isArchived: false`) |
 | Public | **Yes** (`isPrivate: false`) |
 | Default branch | **main** |
-| Published `main` SHA | **`6ac1ad7`** (includes this report; portfolio tip `6b85fbc`) |
+| Portfolio implementation SHA | **`6b85fbc143cab5572668bef1f92e97d16f97d70d`** (last portfolio feature commit before doc-only follow-ups) |
 | Previous remote `main` | `8f4bd4d0e372a8d417bd4efe23d7cace9f1442dd` (replaced via `--force-with-lease`) |
 | Remote branches | **Only `main`** (11 stale branches deleted) |
 | Remote tags | **None** (404 — no tags namespace) |
@@ -49,28 +49,32 @@
 | `pytest -m "not integration"` | **238 passed**, 1 skipped, 3 deselected |
 | `npm run build` (frontend) | **OK** (prior acceptance run) |
 
-## Docker E2E
+## Docker E2E (2026-12-01, after Docker Desktop start)
 
 | Step | Result |
 |------|--------|
-| Docker daemon | **Unavailable** (`dockerDesktopLinuxEngine` pipe missing) |
-| `compose.portfolio.yaml` build/up | **Not executed** (no fabricated E2E) |
-| `docker compose -f compose.portfolio.yaml config` | **OK** (earlier validation) |
+| Docker daemon | **OK** (`docker ps` after `D:\DockerDesktop\Docker Desktop.exe`) |
+| `compose.portfolio.yaml up --build -d` | **OK** (after fixes: `.dockerignore` portfolio PDFs, UI build `context: .`, `toir` `MOCK_DATA_PATH`, demo `action` handling) |
+| Frontend `GET http://127.0.0.1:8080` | **200** (HTML) |
+| Backend `GET /api/health` | **200** — `gigachat_agent: "demo"`, `status: "ok"` |
+| Demo auth `demo` / `portfolio-demo12` | **200** |
+| Fleet `GET /api/vehicles` | **200**, **50** vehicles |
+| Diagnose `M333YK47` / `S-0006` | **200**, `status: normal` |
+| RAG `POST /api/manuals/search` | **200**, **1** hit |
+| Demo chat `POST .../messages` | **200**, **2** tool steps, reply prefix `Демо-режим: отклонение ML…` |
+| Ticket draft (`prepare_ticket` on anomaly) | **200**, `draft_id: null` (demo agent did not persist a draft in this run) |
+| SQLite volume | **File present** `judrive-portfolio.sqlite` (~140 KiB) under `/app/local-data/` before shutdown |
+| Log secret pattern scan | **0** hits for `gsk_`, `GIGACHAT_CREDENTIALS`, `GROQ_API`, `portfolio-demo12`; **0** tracebacks in log snapshot |
+| `docker compose down` | **OK** (containers/network removed; volume retained) |
 
-**To complete E2E locally:** start Docker Desktop, then:
-
-```bash
-docker compose -f compose.portfolio.yaml up --build
-```
-
-Expect: UI `:8080`, `GET /api/health` → `gigachat_agent: "demo"` without `GIGACHAT_CREDENTIALS`.
+Automated script: `python scripts/e2e_portfolio_compose.py` → **OVERALL PASS** (except draft_id nuance above).
 
 ## Product acceptance checklist
 
 | Requirement | Status |
 |-------------|--------|
 | Portfolio Edition on public `main` | **Confirmed** |
-| Demo Mode without cloud API keys | **Implemented** (`demo_agent`, compose env) |
+| Demo Mode without cloud API keys | **Verified in Docker** (`demo_agent`, compose env) |
 | GigaChat optional via env | **Confirmed** (`.env.example`) |
 | No VPS/IP/domain in published history | **Confirmed** on `main` |
 | No secrets in public refs (gitleaks) | **Confirmed** |
@@ -82,9 +86,5 @@ Expect: UI `:8080`, `GET /api/health` → `gigachat_agent: "demo"` without `GIGA
 
 ## Outstanding (non-blocking)
 
-1. **Docker E2E** when daemon is available.
+1. **Ticket draft in demo compose** — automated `prepare_ticket` returned `draft_id: null`; manual UI confirm flow not exercised in this script.
 2. Rotate any credentials that ever lived on the decommissioned VPS (operator action, outside repo).
-
----
-
-*This report reflects commands actually run on 2026-12-01; Docker E2E is explicitly **not** claimed as passed.*

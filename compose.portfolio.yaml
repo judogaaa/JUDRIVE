@@ -21,6 +21,8 @@ services:
   toir:
     <<: *runtime
     command: ["python", "-m", "uvicorn", "mock_toir.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      MOCK_DATA_PATH: /app/data/portfolio/vehicles.json
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
       interval: 10s
@@ -56,8 +58,8 @@ services:
       start_period: 120s
   ui:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile.portfolio
+      context: .
+      dockerfile: frontend/Dockerfile.portfolio
     depends_on:
       backend: { condition: service_healthy }
     ports: ["8080:80"]

@@ -209,7 +209,7 @@ class AgentOrchestrator:
                 runtime,
                 user_message=content,
                 locale=loc,
-                action=action.value if action else None,
+                action=(action.value if hasattr(action, "value") else action) if action else None,
             )
             draft_id = runtime.draft["draft_id"] if runtime.draft else None
             self._repo.add_chat_turn(
