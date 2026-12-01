@@ -30,4 +30,6 @@
 
 Руководства и RAG, чат и STT, заявки и кабинет главного механика проверяют роль на сервере. В контейнерах наружу опубликованы порты Caddy. [Контракты API](docs/API.md)
 
+**Portfolio Edition (v1.0.0):** `compose.portfolio.yaml` — Mock ML/ТОиР, FastAPI, UI (nginx), синтетический парк `data/portfolio/`, демо-PDF `materials/portfolio_manuals/`, детерминированный `demo_agent` при `DEMO_MODE=true`. Live GigaChat — опционально через `.env`. См. [docs/PORTFOLIO.md](docs/PORTFOLIO.md).
+
 Разрешённый автопарк, PDF и CA монтируются только для чтения. SQLite находится на постоянном томе. Журнал отправок и индекс восстанавливаются из согласованного снимка SQLite. `/api/live` сообщает, что процесс отвечает. `/api/ready` проверяет зависимости и наличие настроенной модели в каталоге провайдера. [Эксплуатация](docs/DEPLOY_HTTPS.md)

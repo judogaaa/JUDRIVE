@@ -10,27 +10,29 @@
 | GitHub unarchived | **Yes** (`isArchived: false`) |
 | Public | **Yes** (`isPrivate: false`) |
 | Default branch | **main** |
-| Portfolio implementation SHA | **`6b85fbc143cab5572668bef1f92e97d16f97d70d`** |
+| Текущий `main` (на момент последней приёмки) | См. [релиз v1.0.0](JUDRIVE_RELEASE_v1.0.0.md) |
+| Portfolio implementation (первый feature-коммит) | **`5f5d8ed`** — `feat: public portfolio edition` |
 | Previous remote `main` | `8f4bd4d0e372a8d417bd4efe23d7cace9f1442dd` (replaced via `--force-with-lease`) |
 | Remote branches | **Only `main`** (11 stale branches deleted) |
 | Remote tags | **None** (404 — no tags namespace) |
 
-### Local `main` history (portfolio)
+### Цепочка коммитов Portfolio Edition (актуальная `main`)
 
-| SHA | Summary |
-|-----|---------|
-| `6b85fbc` | docs: TASKS after portfolio execution |
-| `5b32d65` | fix: VPS script removed, GigaChat+demo health, tests |
-| `0a5fa2d` | merge: origin/main GigaChat + portfolio demo |
-| `5f5d8ed` | feat: public portfolio edition |
+| SHA | Назначение |
+|-----|------------|
+| `5f5d8ed` | Первоначальное добавление Public Portfolio Edition (demo agent, synthetic data, compose, CI) |
+| `0a5fa2d` | Слияние с `origin/main`: GigaChat + portfolio demo |
+| `5b32d65` | Технические исправления: удаление VPS-скрипта, health/tests |
+| `6b85fbc` | Документация: обновление `TASKS.md` (не код продукта) |
+| `69d365c` | Compose E2E fixes (dockerignore, UI build context, toir data) |
+| `d432025` | Demo ticket draft (B418/S-0009 F01), усиленный E2E |
 
 ## Security and history
 
 | Check | Result |
 |-------|--------|
 | `git grep` on `git rev-list main` for `158.255` / `judrive.judoga` | **No matches** |
-| Gitleaks `main` (local) | **76 commits, no leaks** |
-| Gitleaks `origin/main` (post-push) | **76 commits, no leaks** |
+| Gitleaks `main` (2026-12-01, pre-release) | **81 commits scanned, no leaks found** |
 | `scripts/Invoke-JudriveLive.ps1` | **Absent** (removed + filtered from history) |
 | Local `.env` | **Not modified** (gitignored) |
 
@@ -42,12 +44,14 @@
 - `origin/fix/submission-hardening` had no commits ahead of old `origin/main` on the shared line; diff vs local `main` is dominated by portfolio additions (not regressions).
 - No additional cherry-picks were applied to avoid disturbing verified portfolio behaviour.
 
-## Automated tests (2026-12-01)
+## Automated tests and release gate (2026-12-01)
 
 | Suite | Result |
 |-------|--------|
-| `pytest -m "not integration"` | **239 passed**, 1 skipped, 3 deselected (2026-12-01 hardening) |
+| `pytest -m "not integration"` | **259 passed**, 1 skipped, 3 deselected |
 | `npm run build` (frontend) | **OK** |
+| `docker compose -f compose.portfolio.yaml config` | **OK** |
+| Gitleaks `main` | **81 commits**, **no leaks found** |
 
 ## Docker E2E (2026-12-01, functional hardening)
 

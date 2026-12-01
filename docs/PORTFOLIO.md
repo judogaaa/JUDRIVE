@@ -15,7 +15,7 @@ docker compose -f compose.portfolio.yaml up --build
 ### Демо-кабинет главного механика
 
 - Логин: `demo`
-- Пароль: `portfolio-demo12` (только для портфеля; смените в production)
+- Пароль: `portfolio-demo12` — **только локальный демо-стенд**. Для любого публичного развёртывания сгенерируйте новый пароль, `CHIEF_PASSWORD_HASH` и `SESSION_SECRET`.
 
 Сгенерируйте свой хеш: `python scripts/hash_chief_password.py` → `CHIEF_PASSWORD_HASH` в `.env`.
 

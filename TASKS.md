@@ -1,6 +1,6 @@
 # План реализации
 
-Текущий этап: **Portfolio Edition** (после хакатона). Дедлайн сдачи хакатона 28.11.2026 10:00 МСК — прошёл; публичный портфельный продукт — в работе. Не отмечать выполненным без подтверждения.
+Текущий этап: **Portfolio Edition v1.0.0** (опубликован на GitHub). Дедлайн сдачи хакатона 28.11.2026 10:00 МСК — прошёл; публичный портфельный продукт — в работе. Не отмечать выполненным без подтверждения.
 
 ### Public Portfolio Edition
 - [x] Demo Mode без обязательного Groq (`demo_agent`, config, orchestrator, health).
@@ -8,10 +8,10 @@
 - [x] `compose.portfolio.yaml`, portfolio Dockerfile/nginx, `.env.portfolio.example`.
 - [x] CI portfolio-ci + gitleaks; `docs/PORTFOLIO.md`, scrub-инструкция.
 - [x] Pytest portfolio/demo + conftest (отключение demo fallback для Groq-моков); 67 passed `-m "not integration"`.
-- [ ] **Unarchive** `judogaaa/JUDRIVE` на GitHub (UI Settings) и `git push --force-with-lease origin main` (`5b32d65`).
-- [x] **История Git:** `git-filter-repo` (скрипт VPS удалён, judoga/IP заменены); gitleaks 78 commits — чисто.
-- [ ] E2E: `docker compose -f compose.portfolio.yaml up --build` (Docker Desktop должен быть запущен).
-- [x] Security scan (gitleaks, локальная история). Remote после push; ротация старых ключей — владельцу.
+- [x] GitHub public, unarchived, только `main`; релиз **v1.0.0**.
+- [x] История Git очищена; gitleaks **81 commits, no leaks** (2026-12-01).
+- [x] Docker E2E `scripts/e2e_portfolio_compose.py --restart-persistence` — PASS (`d432025`).
+- [ ] Ротация старых секретов с бывшего VPS — владельцу.
 
 - [x] Выбрать задачу, название и актуальный объём, изучить материалы, согласовать концепцию.
 - [x] Создать публичный репозиторий и сохранить спецификацию/контекст.
