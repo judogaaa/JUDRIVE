@@ -31,7 +31,7 @@ async def run_demo_agent(
 
     sources: list[dict[str, Any]] = []
     if want_manual or want_ticket:
-        query = "тепловые зазоры клапанного механизма"
+        query = "зазор клапан" if want_ticket else "тепловые зазоры клапанного механизма"
         if "затяж" in user_message.lower() or "болт" in user_message.lower():
             query = "момент затяжки"
         search = await runtime.execute("search_manuals", {"query": query})
@@ -41,16 +41,18 @@ async def run_demo_agent(
 
     if want_ticket and diag.get("status") == "anomaly" and sources:
         evidence_ids = [h["evidence_id"] for h in sources[:2]]
-        prep = await runtime.execute(
-            "prepare_defect_ticket",
-            {
-                "conclusion": "Демонстрация: по результату ML требуется проверка по руководству.",
-                "urgency": "medium",
-                "operations": ["Выполнить проверку по найденному фрагменту руководства."],
-                "spare_parts": [],
-                "evidence_ids": evidence_ids,
-            },
-        )
+        ticket_args: dict[str, Any] = {
+            "conclusion": "Требуется проверка клапанного механизма.",
+            "urgency": "medium",
+            "operations": ["Проверить тепловые зазоры клапанного механизма"],
+            "spare_parts": [],
+            "evidence_ids": evidence_ids,
+        }
+        prep = await runtime.execute("prepare_defect_ticket", ticket_args)
+        policy = prep.get("ticket_policy") if isinstance(prep, dict) else None
+        candidate = (policy or {}).get("candidate") if isinstance(policy, dict) else None
+        if prep.get("status") != "draft_ready" and isinstance(candidate, dict):
+            prep = await runtime.execute("prepare_defect_ticket", candidate)
         trace.append({"tool": "prepare_defect_ticket", "result": prep})
 
     status = diag.get("status", "unknown")

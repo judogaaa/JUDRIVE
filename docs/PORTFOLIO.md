@@ -26,6 +26,8 @@ docker compose -f compose.portfolio.yaml up --build
 | Portfolio demo | `DEMO_MODE=true`, без `GIGACHAT_CREDENTIALS` | Детерминированный агент, полный UI+RAG+заявки |
 | Live AI | `GIGACHAT_CREDENTIALS`, `DEMO_MODE=false` | GigaChat-агент и STT |
 
+**Голос (STT):** в portfolio compose без `GIGACHAT_CREDENTIALS` endpoint `/api/voice/transcribe` после входа возвращает **503** («GIGACHAT_CREDENTIALS не настроен»). Без входа — **401**. Это ожидаемо; текстовый demo-агент и UI работают без облака.
+
 ## Данные
 
 - Парк: `data/portfolio/vehicles.json` (synthetic, без ПДн).
