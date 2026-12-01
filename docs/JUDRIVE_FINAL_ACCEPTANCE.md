@@ -10,7 +10,7 @@
 | GitHub unarchived | **Yes** (`isArchived: false`) |
 | Public | **Yes** (`isPrivate: false`) |
 | Default branch | **main** |
-| Published `main` SHA | **`6b85fbc143cab5572668bef1f92e97d16f97d70d`** |
+| Published `main` SHA | **`6ac1ad7`** (includes this report; portfolio tip `6b85fbc`) |
 | Previous remote `main` | `8f4bd4d0e372a8d417bd4efe23d7cace9f1442dd` (replaced via `--force-with-lease`) |
 | Remote branches | **Only `main`** (11 stale branches deleted) |
 | Remote tags | **None** (404 — no tags namespace) |
