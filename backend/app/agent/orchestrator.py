@@ -63,10 +63,12 @@ class AgentOrchestrator:
         self._gigachat_api = gigachat_api
 
     def _demo_active(self) -> bool:
+        has_llm = bool((self._settings.gigachat_credentials or "").strip()) or self._gigachat_api.configured
+        if has_llm:
+            return False
         if self._settings.demo_mode:
             return True
-        configured = bool((self._settings.gigachat_credentials or "").strip())
-        return self._settings.demo_without_groq and not configured
+        return self._settings.demo_without_groq
 
     def _gigachat(self) -> GigaChatAgentClient:
         if self._demo_active():

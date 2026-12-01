@@ -188,6 +188,7 @@ def test_context_action_retry_keeps_one_complete_turn(monkeypatch, tmp_path, aut
     from app.main import agent
     from app.storage.repository import AppRepository
 
+    monkeypatch.setattr(agent, "_demo_active", lambda: False)
     repo = AppRepository(tmp_path / "chat.sqlite")
     monkeypatch.setattr(agent, "_repo", repo)
     checked = []
@@ -250,6 +251,7 @@ def test_valid_attached_page_is_grounded_and_cannot_prepare_ticket(monkeypatch, 
     from app.main import agent
     from app.storage.repository import AppRepository
 
+    monkeypatch.setattr(agent, "_demo_active", lambda: False)
     monkeypatch.setattr(agent, "_repo", AppRepository(tmp_path / "attachment-valid.sqlite"))
     page = {"evidence_id": "y236-re:p0033", "doc_id": "y236-re",
             "manual_title": "Руководство ЯМЗ-236", "pdf_page": 33,

@@ -184,9 +184,8 @@ async def health() -> HealthResponse:
         asyncio.to_thread(rag_service.status), _provider_available(),
     )
     rag_ok = rag_status.get("index_current") and not rag_status.get("missing_files")
-    demo_agent = settings.demo_mode or (
-        settings.demo_without_groq and not (settings.gigachat_credentials or "").strip()
-    )
+    has_llm_config = bool((settings.gigachat_credentials or "").strip()) or gigachat_api.configured
+    demo_agent = not has_llm_config and (settings.demo_mode or settings.demo_without_groq)
     agent_ready = gigachat_ready or demo_agent
     status = "ok" if ml_ok and toir_ok and rag_ok and agent_ready else "degraded"
     if demo_agent and (settings.demo_mode or not gigachat_ready):

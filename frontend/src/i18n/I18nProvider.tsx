@@ -3,8 +3,6 @@ import type { TranslationKey } from './keys'
 import { LOCALE_LABELS, SUPPORTED_LOCALES, translate, type LocaleCode } from './translations'
 import { I18nContext } from './context'
 
-import { I18nContext } from './I18nContext'
-
 const STORAGE_KEY = 'judrive-locale'
 
 export function I18nProvider({ children }: { children: ReactNode }) {
