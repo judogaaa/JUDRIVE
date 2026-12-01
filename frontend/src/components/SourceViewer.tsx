@@ -4,7 +4,7 @@ import * as pdfjs from 'pdfjs-dist'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import type { ManualSearchHit } from '../api/manuals'
 import { pdfDocUrl, pdfSourceUrl } from '../api/manuals'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { rememberManualPage, type RecentPage } from '../lib/manuals'
 import { CopyButton } from './CopyButton'
 

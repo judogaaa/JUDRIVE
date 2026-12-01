@@ -89,11 +89,10 @@ def test_diagnosis_hash_stable():
 
 
 def test_health_reports_groq_field():
-    get_settings.cache_clear()
     client = TestClient(app)
     body = client.get("/api/health").json()
     assert "groq_agent" in body
-    assert body["groq_agent"] in {"configured", "missing_key"}
+    assert body["groq_agent"] in {"configured", "missing_key", "demo"}
 
 
 def test_conversation_create_and_invalid_pair():
@@ -165,9 +164,8 @@ def test_ticket_confirm_refused_for_normal_session():
     ("hi", "क्या गाड़ी चला सकता हूँ?"),
     ("bn", "আমি কি গাড়ি চালাতে পারি?"),
 ])
-def test_clearance_intents_are_refused_without_llm(locale, question, monkeypatch, tmp_path):
+def test_clearance_intents_are_refused_without_llm(locale, question, monkeypatch, tmp_path, agent):
     from app.agent.locale import insufficient_evidence_reply
-    from app.main import agent
     from app.storage.repository import AppRepository
     monkeypatch.setattr(agent, "_repo", AppRepository(tmp_path / "clearance.sqlite"))
     client = TestClient(app)
@@ -187,9 +185,8 @@ def test_manual_intents_across_locales(question):
     assert _is_manual_question(question)
 
 
-def test_context_action_retry_keeps_one_complete_turn(monkeypatch, tmp_path):
+def test_context_action_retry_keeps_one_complete_turn(monkeypatch, tmp_path, agent):
     from app.agent.groq_client import GroqRateLimitError
-    from app.main import agent
     from app.storage.repository import AppRepository
 
     repo = AppRepository(tmp_path / "chat.sqlite")
@@ -232,8 +229,7 @@ def test_context_action_retry_keeps_one_complete_turn(monkeypatch, tmp_path):
     assert checked == [("M333YK47", "S-0006")] * 2
 
 
-def test_chat_rejects_missing_and_other_engine_source(monkeypatch, tmp_path):
-    from app.main import agent
+def test_chat_rejects_missing_and_other_engine_source(monkeypatch, tmp_path, agent):
     from app.storage.repository import AppRepository
 
     monkeypatch.setattr(agent, "_repo", AppRepository(tmp_path / "attachment.sqlite"))
@@ -250,8 +246,7 @@ def test_chat_rejects_missing_and_other_engine_source(monkeypatch, tmp_path):
     assert client.get(url).json()["messages"] == []
 
 
-def test_valid_attached_page_is_grounded_and_cannot_prepare_ticket(monkeypatch, tmp_path):
-    from app.main import agent
+def test_valid_attached_page_is_grounded_and_cannot_prepare_ticket(monkeypatch, tmp_path, agent):
     from app.storage.repository import AppRepository
 
     monkeypatch.setattr(agent, "_repo", AppRepository(tmp_path / "attachment-valid.sqlite"))

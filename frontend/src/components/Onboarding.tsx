@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Activity, ArrowLeft, ArrowRight, BookOpen, Bus, Check, ClipboardList, FileText, ListChecks, MessageSquare, Mic, Settings, ShieldCheck, X } from 'lucide-react'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { ONBOARDING_STEPS } from '../help/content'
 import type { LocaleCode } from '../i18n/translations'
 

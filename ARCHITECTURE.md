@@ -73,4 +73,6 @@ focus trap) и `views/HelpView.tsx` (поиск, карточки, FAQ, язык
 
 ## Стартовые соглашения реализации
 
+**Portfolio Edition:** `compose.portfolio.yaml` поднимает ml/toir/backend/ui с `DEMO_MODE=true`, синтетическим парком `data/portfolio/` и демо-PDF `materials/portfolio_manuals/` без обязательного Groq. Live AI — через `GROQ_API_KEY` и `DEMO_MODE=false`.
+
 Браузер работает только с нашим `/api` (Vite proxy в dev, один origin на стенде). Этап 01: `/api/health`, `/api/vehicles`, `POST /api/diagnose` с валидируемой парой IDs. `PDF_DIR=materials/manuals`, `DB_PATH=local-data/judrive.sqlite`, `FLEET_DATA_PATH=vendor/neurodvs_mock/data/vehicles.json` — пути относительно корня проекта либо абсолютные; не зависеть от случайной текущей директории. Заглушки используют свой `MOCK_DATA_PATH`. Не требовать ключ Groq и PDF для локальной загрузки парка и получения статусов на этапе 01; готовность AI/RAG проверять отдельно. Один worker ТОиР; локальный UUID и журнал разграничивают рестарты, не переписывать поставщика.

@@ -1,0 +1,68 @@
+# Портфельный стенд: без Groq, без TLS-домена, чистое клонирование.
+name: judrive-portfolio
+
+x-runtime: &runtime
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile.backend
+  restart: unless-stopped
+
+services:
+  ml:
+    <<: *runtime
+    command: ["python", "-m", "uvicorn", "mock_ml.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      MOCK_DATA_PATH: /app/data/portfolio/vehicles.json
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+  toir:
+    <<: *runtime
+    command: ["python", "-m", "uvicorn", "mock_toir.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+  backend:
+    <<: *runtime
+    environment:
+      DEMO_MODE: "true"
+      DEMO_WITHOUT_GROQ: "true"
+      MOCK_ML_URL: http://ml:8001
+      MOCK_TOIR_URL: http://toir:8002
+      FLEET_DATA_PATH: /app/data/portfolio/vehicles.json
+      PDF_DIR: /app/materials/portfolio_manuals
+      DB_PATH: /app/local-data/judrive-portfolio.sqlite
+      COOKIE_SECURE: "false"
+      CHIEF_USERNAME: demo
+      SESSION_SECRET: portfolio-demo-session-secret-32chars
+      CHIEF_PASSWORD_HASH: portfoliodemo12$$e3d75962f98a6dc4bafa1df70057662a5945b7f0e79fc4d17b141e57321c442c
+    depends_on:
+      ml: { condition: service_healthy }
+      toir: { condition: service_healthy }
+    ports: ["8090:8090"]
+    volumes:
+      - ./data/portfolio:/app/data/portfolio:ro
+      - ./materials/portfolio_manuals:/app/materials/portfolio_manuals:ro
+      - portfolio_data:/app/local-data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request;assert json.load(urllib.request.urlopen('http://127.0.0.1:8090/api/health',timeout=8))['groq_agent']=='demo'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
+  ui:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.portfolio
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["8080:80"]
+    environment:
+      BACKEND_UPSTREAM: backend:8090
+
+volumes:
+  portfolio_data:

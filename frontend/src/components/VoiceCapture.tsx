@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { transcribeAudio } from '../api/voice'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { resolveErrorMessage } from '../lib/i18nError'
 
 interface VoiceCaptureProps {

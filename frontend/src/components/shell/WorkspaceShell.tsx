@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Activity, BookOpen, Bus, Check, ChevronDown, CircleHelp, ClipboardList, Globe, LayoutDashboard, Monitor, Moon, Sun, Truck } from 'lucide-react'
 import type { ThemeMode } from '../../hooks/useTheme'
-import { useI18n } from '../../i18n/I18nContext'
+import { useI18n } from '../../i18n/useI18n'
 import type { LocaleCode } from '../../i18n/translations'
 
 export type AppView = 'diagnosis' | 'chief' | 'fleet' | 'tickets' | 'manuals' | 'help'

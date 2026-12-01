@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { fetchVehicleInsight, setQuarantineRecommendation, type TrendPoint, type VehicleFleetRow, type VehicleInsight } from '../api/fleet'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { formatSessionDateTime } from '../lib/formatLocale'
 import { resolveErrorMessage } from '../lib/i18nError'
 import { AnomalyTrendChart } from './AnomalyTrendChart'

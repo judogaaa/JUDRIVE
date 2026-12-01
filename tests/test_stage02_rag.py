@@ -1,5 +1,11 @@
+import os
 import sys
 from pathlib import Path
+
+if "portfolio_manuals" in os.environ.get("PDF_DIR", "").replace("\\", "/"):
+    import pytest
+
+    pytest.skip("Portfolio demo PDF: полные RAG-тесты требуют materials/manuals", allow_module_level=True)
 
 import pytest
 

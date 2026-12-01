@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import type { ManualSearchHit } from '../api/manuals'
 import type { RecentPage } from '../lib/manuals'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 
 const LazySourceViewer = lazy(() =>
   import('./SourceViewer').then((module) => ({ default: module.SourceViewer })),

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Search, Truck, X } from 'lucide-react'
 import type { VehicleSummary } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { displayVehicleModel, matchesVehicle } from '../lib/vehicle'
 
 interface VehiclePickerProps {

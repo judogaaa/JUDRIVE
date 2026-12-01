@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { CalendarClock, Check, X } from 'lucide-react'
 import type { SessionSummary } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { formatSessionDateTime } from '../lib/formatLocale'
 
 interface SessionChooserProps {

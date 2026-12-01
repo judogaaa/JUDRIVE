@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, ChevronDown, CircleHelp, Search } from 'lucide-react'
 import { FAQ_ITEMS, HELP_CARDS, type HelpTarget } from '../help/content'
 import type { ThemeMode } from '../hooks/useTheme'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import type { LocaleCode } from '../i18n/translations'
 
 interface HelpViewProps {

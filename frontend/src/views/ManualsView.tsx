@@ -3,7 +3,7 @@ import { FileText, Search, Star } from 'lucide-react'
 import { ManualSearchPanel } from '../components/ManualSearchPanel'
 import { SourceDrawer } from '../components/SourceDrawer'
 import type { ManualSearchHit } from '../api/manuals'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { readRecentPages } from '../lib/manuals'
 import type { ManualSearchIntent } from '../lib/workflow'
 

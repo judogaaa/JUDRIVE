@@ -1,6 +1,17 @@
 # План реализации
 
-Текущий этап: 07. Оценки времени относительные; дедлайн 28.11.2026 10:00 МСК. Реализуемый результат важнее косметики. Не отмечать выполненным без подтверждения.
+Текущий этап: **Portfolio Edition** (после хакатона). Дедлайн сдачи хакатона 28.11.2026 10:00 МСК — прошёл; публичный портфельный продукт — в работе. Не отмечать выполненным без подтверждения.
+
+### Public Portfolio Edition
+- [x] Demo Mode без обязательного Groq (`demo_agent`, config, orchestrator, health).
+- [x] Синтетический парк и демо-PDF для RAG (`data/portfolio/`, `materials/portfolio_manuals/`).
+- [x] `compose.portfolio.yaml`, portfolio Dockerfile/nginx, `.env.portfolio.example`.
+- [x] CI portfolio-ci + gitleaks; `docs/PORTFOLIO.md`, scrub-инструкция.
+- [x] Pytest portfolio/demo + conftest (отключение demo fallback для Groq-моков); 67 passed `-m "not integration"`.
+- [ ] **Unarchive** `judogaaa/JUDRIVE` на GitHub и push ветки `portfolio-edition`.
+- [ ] **История Git:** `git-filter-repo` / gitleaks по `scripts/portfolio_scrub_history.md` (force-push всех веток).
+- [ ] E2E: `docker compose -f compose.portfolio.yaml up --build` (UI :8080, сценарии диагностика/чат/заявка).
+- [ ] Security scan чистый на remote после scrub; ротация секретов с бывшего VPS.
 
 - [x] Выбрать задачу, название и актуальный объём, изучить материалы, согласовать концепцию.
 - [x] Создать публичный репозиторий и сохранить спецификацию/контекст.

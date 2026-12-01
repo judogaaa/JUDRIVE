@@ -1,6 +1,6 @@
 import { BookOpen, ClipboardCopy, FilePlus2, ListTree, MessageSquare } from 'lucide-react'
 import type { DiagnoseResponse } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { usableStatus } from '../lib/workflow'
 
 export interface VerdictActionsProps {

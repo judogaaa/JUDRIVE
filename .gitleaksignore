@@ -1,0 +1,7 @@
+.venv/
+.env
+local-data/
+node_modules/
+frontend/dist/
+frontend/node_modules/
+**/__pycache__/

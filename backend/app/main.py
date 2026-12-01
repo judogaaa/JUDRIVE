@@ -90,13 +90,23 @@ async def health() -> HealthResponse:
     rag_status = rag_service.status()
     rag_ok = rag_status.get("index_current") and not rag_status.get("missing_files")
     groq_ready = bool(settings.groq_api_key)
-    status = "ok" if ml_ok and toir_ok and rag_ok and groq_ready else "degraded"
+    demo_agent = settings.demo_mode or (settings.demo_without_groq and not groq_ready)
+    agent_ready = groq_ready or demo_agent
+    status = "ok" if ml_ok and toir_ok and rag_ok and agent_ready else "degraded"
+    if settings.demo_mode:
+        groq_label = "demo"
+    elif groq_ready:
+        groq_label = "configured"
+    elif demo_agent:
+        groq_label = "demo"
+    else:
+        groq_label = "missing_key"
     return HealthResponse(
         status=status,
         mock_ml="up" if ml_ok else "down",
         mock_toir="up" if toir_ok else "down",
         manuals_index="ready" if rag_ok else "missing",
-        groq_agent="configured" if groq_ready else "missing_key",
+        groq_agent=groq_label,
     )
 
 

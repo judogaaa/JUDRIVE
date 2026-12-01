@@ -9,7 +9,7 @@ import {
 } from '../api/chat'
 import type { DiagnoseResponse } from '../api/types'
 import { fetchEvidence, type ManualSearchHit } from '../api/manuals'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import type { TranslationKey } from '../i18n/translations'
 import { resolveErrorMessage } from '../lib/i18nError'
 import { SourceDrawer } from './SourceDrawer'

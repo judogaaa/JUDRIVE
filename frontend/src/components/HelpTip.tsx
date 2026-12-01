@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CircleHelp } from 'lucide-react'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 
 export function HelpTip({ text }: { text: string }) {
   const { t } = useI18n()

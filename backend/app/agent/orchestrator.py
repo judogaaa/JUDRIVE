@@ -7,6 +7,7 @@ import logging
 from fastapi import HTTPException
 import httpx
 
+from app.agent.demo_agent import run_demo_agent
 from app.agent.groq_client import GroqClient, GroqRateLimitError
 from app.agent.presentation import format_answer
 from app.agent.locale import agent_language_instruction, normalize_locale, failed_recording_reply, insufficient_evidence_reply
@@ -47,7 +48,14 @@ class AgentOrchestrator:
         self._rag = rag
         self._repo = repo
 
+    def _demo_active(self) -> bool:
+        if self._settings.demo_mode:
+            return True
+        return self._settings.demo_without_groq and not self._settings.groq_api_key
+
     def _groq(self) -> GroqClient:
+        if self._demo_active():
+            raise HTTPException(status_code=503, detail="Demo mode: Groq отключён")
         if not self._settings.groq_api_key:
             raise HTTPException(status_code=503, detail="GROQ_API_KEY не настроен")
         return GroqClient(
@@ -172,6 +180,30 @@ class AgentOrchestrator:
                     ),
                 }
             )
+
+        if self._demo_active():
+            reply, tool_trace, sources, usage = await run_demo_agent(
+                runtime,
+                user_message=content,
+                locale=loc,
+                action=action.value if action else None,
+            )
+            draft_id = runtime.draft["draft_id"] if runtime.draft else None
+            self._repo.add_chat_turn(
+                conversation_id,
+                content,
+                reply,
+                tool_trace=tool_trace,
+                sources=sources,
+                draft_id=draft_id,
+            )
+            return {
+                "reply": reply,
+                "tool_trace": tool_trace,
+                "sources": sources,
+                "draft": runtime.draft,
+                "usage": usage,
+            }
 
         groq = self._groq()
         try:

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import type { SourceHit } from '../api/chat'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 
 /**
  * Small, safe renderer for the lightweight Markdown used by the agent:

@@ -2,11 +2,25 @@
 
 AI-powered engine diagnostics and intelligent fleet management platform.
 
-**Диагностика, которой можно доверять.** JUDRIVE — прототип ИИ-агента «Цифровой механик» для хакатона «ИИкузница» от «Софтлайн Решения», трек «Цифровой аватар». Агент преобразует результат акустической ML-диагностики в понятные механику рекомендации с проверяемыми ссылками на руководства и помогает оформлять заявки на дефектовку. Главный механик видит историю, состояние и приоритеты автопарка.
+**Диагностика, которой можно доверять.** JUDRIVE — демонстрационная платформа «цифрового механика»: ML-диагностика (mock), RAG по руководствам, чат-агент с guardrails, черновики заявок в Mock ТОиР и кабинет главного механика.
+
+## Public Portfolio Edition (рекомендуется для клонирования)
+
+Полный стек **без обязательного Groq** и без личной инфраструктуры:
+
+```bash
+python scripts/build_portfolio_fleet.py
+python scripts/generate_portfolio_manuals.py
+docker compose -f compose.portfolio.yaml up --build
+```
+
+Откройте http://localhost:8080 — подробности в [docs/PORTFOLIO.md](docs/PORTFOLIO.md).
+
+Для live-режима с Groq задайте `GROQ_API_KEY` и `DEMO_MODE=false` в `.env` (см. `.env.example`).
 
 ## Статус
 
-**26.11.2026 — этапы 01–06 готовы, ветка сдачи `fix/submission-hardening` прошла технический аудит.** Голос (Groq Whisper), 7 языков UI/агента, обязательное обучение при первом входе и центр «Помощь и обучение». Локальный стенд :8090/:5173; публичный HTTPS URL ещё не заявлен.
+**Portfolio Edition** — Docker Compose, demo-агент, синтетический парк `data/portfolio/`, демо-PDF в `materials/portfolio_manuals/`, CI с gitleaks. Исторический контекст хакатона сохранён в `vendor/neurodvs_mock`.
 
 ## Первый вход и помощь
 

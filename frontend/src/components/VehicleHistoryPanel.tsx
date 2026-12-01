@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { TrendPoint } from '../api/fleet'
 import type { SessionSummary } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { formatSessionDateTime } from '../lib/formatLocale'
 import { AnomalyTrendChart } from './AnomalyTrendChart'
 

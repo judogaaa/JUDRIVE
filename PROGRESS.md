@@ -480,3 +480,13 @@
 - При возврате из диагностики сохраняется карточка машины или заявки. Автопарк открывает руководства по двигателю машины и показывает её динамику. Поиск руководств и позиция прокрутки сохраняются при переходе в чат.
 - Чат принимает идентификатор источника. Сервер разрешает только страницу из руководства выбранного двигателя. После подтверждения заявки кнопка ведёт к карточке в журнале. Устаревший черновик можно подготовить повторно.
 - Проверено: production-сборка, 12 целевых тестов агента и источников. Сквозные пользовательские проверки с оригинальными PDF и live Groq остаются частью независимой приёмки.
+
+## Public Portfolio Edition (01.12.2026)
+
+- **Demo Mode:** `DEMO_MODE` / `DEMO_WITHOUT_GROQ`, детерминированный `backend/app/agent/demo_agent.py`, health `groq_agent: demo` без обязательного `GROQ_API_KEY`.
+- **Данные:** синтетический парк `data/portfolio/vehicles.json` (50 ТС, `PORT-###`), демо-PDF `materials/portfolio_manuals/` (генератор `scripts/generate_portfolio_manuals.py`, кириллица через fpdf2).
+- **Docker:** `compose.portfolio.yaml` — ml/toir/backend/ui на `:8080` / backend `:8090`; chief `demo` / `portfolio-demo12`.
+- **CI:** `.github/workflows/portfolio-ci.yml` — сборка portfolio-артефактов, `pytest -m "not integration"`, frontend build, gitleaks.
+- **Документация:** `docs/PORTFOLIO.md`, `.env.portfolio.example`, `scripts/portfolio_scrub_history.md`, раздел в `README.md`.
+- **Проверено (локально):** `pytest -m "not integration"` 67 passed (portfolio paths); `test_portfolio_rag.py`, `test_demo_mode.py`; `docker compose -f compose.portfolio.yaml config`.
+- **Ограничения / next:** репозиторий на GitHub **в архиве** — push недоступен до Unarchive; `git-filter-repo` по scrub-инструкции не выполнялся; полный E2E `docker compose up --build` и live integration-тесты — вручную; ротация старых секретов с бывшего VPS — на стороне владельца.

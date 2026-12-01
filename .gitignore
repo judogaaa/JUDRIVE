@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.portfolio.example
 *.pem
 *.key
 # Python
@@ -30,6 +31,8 @@ coverage/
 *.db-shm
 *.log
 /materials/
+!/materials/portfolio_manuals/
+!/materials/portfolio_manuals/**/*.pdf
 /local-data/
 /local-pdfs/
 /data/index/

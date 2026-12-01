@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, Radio, RotateCcw } from 'lucide-react'
 import type { DiagnoseResponse } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import type { TranslationKey } from '../i18n/translations'
 import { formatMetric } from '../lib/verdict'
 import { usableStatus } from '../lib/workflow'

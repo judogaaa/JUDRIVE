@@ -1,5 +1,5 @@
 import type { TrendPoint } from '../api/fleet'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 
 interface AnomalyTrendChartProps {
   points: TrendPoint[]

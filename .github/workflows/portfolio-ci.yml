@@ -1,0 +1,48 @@
+name: Portfolio CI
+
+on:
+  push:
+    branches: [main, portfolio-edition]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DEMO_MODE: "true"
+      DEMO_WITHOUT_GROQ: "true"
+      FLEET_DATA_PATH: data/portfolio/vehicles.json
+      PDF_DIR: materials/portfolio_manuals
+      DB_PATH: local-data/ci-portfolio.sqlite
+      PYTHONPATH: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Portfolio assets
+        run: |
+          python scripts/build_portfolio_fleet.py
+          python scripts/generate_portfolio_manuals.py
+      - name: Python deps
+        run: |
+          pip install -r backend/requirements.txt -r tests/requirements-dev.txt
+          pip install fpdf2
+      - name: Pytest
+        run: pytest -q tests/ -m "not integration"
+      - name: Frontend
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

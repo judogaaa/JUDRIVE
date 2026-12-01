@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     groq_stt_timeout_s: float = 45.0
     agent_max_tool_steps: int = 4
 
+    demo_mode: bool = False
+    demo_without_groq: bool = True
+
     chief_username: str | None = None
     chief_password_hash: str | None = None
     session_secret: str | None = None

@@ -4,7 +4,7 @@ import { fetchVehicleDiagnosisHistory } from '../api/client'
 import type { TrendPoint } from '../api/fleet'
 import { VehicleHistoryPanel } from '../components/VehicleHistoryPanel'
 import type { VehicleSummary } from '../api/types'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { formatSessionDateTime } from '../lib/formatLocale'
 import { displayVehicleModel, latestSessionId, matchesVehicle } from '../lib/vehicle'
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, ChevronRight, RotateCcw } from 'lucide-react'
 import { searchManuals, type ManualSearchHit, type ManualSearchResponse } from '../api/manuals'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { SourceDrawer } from './SourceDrawer'
 
 /** Search data only; these are leads for investigation, not a diagnosis or repair authorization. */

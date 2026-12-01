@@ -7,7 +7,7 @@ import {
   type VehicleFleetRow,
 } from '../api/fleet'
 import { VehicleInsightPanel } from '../components/VehicleInsightPanel'
-import { useI18n } from '../i18n/I18nContext'
+import { useI18n } from '../i18n/useI18n'
 import { resolveErrorMessage } from '../lib/i18nError'
 
 interface ChiefMechanicViewProps {
